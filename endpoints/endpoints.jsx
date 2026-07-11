@@ -1,4 +1,4 @@
-export const BASE_URL = "http://127.0.0.1/icecream_backend/"
+export const BASE_URL = "http://localhost:8080/"
 
   const endpoints = {
   users: `${BASE_URL}/users.php`,
