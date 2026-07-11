@@ -1,30 +1,80 @@
 import { useEffect, useState } from 'react'
+import PtCharge from '../pages/pt_charge.jsx'
 import ProtectedRoutes from './assets/component/protectedRoutes.jsx'
-import { fetchOrderHistory, getStoredUser, logoutUser } from './api.js'
+import { fetchOrderHistory, fetchUserProfile, getAuthToken, getStoredUser, logoutUser } from './api.js'
 import './App.css'
 
 function App() {
-  const [user, setUser] = useState(null)
+  const [user, setUser] = useState(() => getStoredUser())
   const [orders, setOrders] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => Boolean(getAuthToken()))
   const [error, setError] = useState('')
   const [logoutLoading, setLogoutLoading] = useState(false)
+  const [path, setPath] = useState(() => window.location.pathname)
 
   useEffect(() => {
-    setUser(getStoredUser())
+    const syncUser = () => {
+      const storedUser = getStoredUser()
+      setUser(storedUser)
+      setPath(window.location.pathname)
 
+      if (!storedUser) {
+        setOrders([])
+        setLoading(false)
+        setError('')
+        return
+      }
+
+      setLoading(true)
+    }
+
+    window.addEventListener('storage', syncUser)
+    window.addEventListener('auth-change', syncUser)
+
+    return () => {
+      window.removeEventListener('storage', syncUser)
+      window.removeEventListener('auth-change', syncUser)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!user) {
+      return undefined
+    }
+
+    let isCancelled = false
     const loadHistory = async () => {
       try {
         const orderData = await fetchOrderHistory()
-        setOrders(orderData)
+        if (!isCancelled) {
+          setOrders(orderData)
+          setError('')
+        }
       } catch (err) {
-        setError(err.message || 'Unable to load order history')
+        if (!isCancelled) {
+          setError(err.message || 'Unable to load order history')
+        }
       } finally {
-        setLoading(false)
+        if (!isCancelled) {
+          setLoading(false)
+        }
       }
     }
 
     loadHistory()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [user])
+
+  useEffect(() => {
+    const handleRouteChange = () => setPath(window.location.pathname)
+    window.addEventListener('popstate', handleRouteChange)
+
+    return () => {
+      window.removeEventListener('popstate', handleRouteChange)
+    }
   }, [])
 
   const handleLogout = async () => {
@@ -39,40 +89,164 @@ function App() {
     }
   }
 
+  const handlePointCharge = () => {
+    window.history.pushState(null, '', '/pt_charge')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
+  const profileRefreshKey =
+    user?.id ??
+    user?.username ??
+    user?.phonenumber ??
+    user?.ID_number ??
+    user?.id_number
+
+  useEffect(() => {
+    if (!user) {
+      return undefined
+    }
+
+    let isCancelled = false
+
+    const refreshProfile = async () => {
+      try {
+        const profile = await fetchUserProfile()
+        if (!isCancelled && profile) {
+          setUser(profile)
+        }
+      } catch (err) {
+        if (!isCancelled) {
+          setError(err.message || 'Unable to refresh user profile')
+        }
+      }
+    }
+
+    refreshProfile()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [profileRefreshKey])
+
+  const displayPoints =
+    user?.points ??
+    user?.point ??
+    user?.points_balance ??
+    user?.points_total ??
+    user?.user_points ??
+    user?.point_balance ??
+    'N/A'
+
   return (
     <ProtectedRoutes>
-      <section id="center">
-        <div className="header-row">
-          <div>
-            <h4>Points : {user?.points ?? 'N/A'}</h4>
-            <h1>{user?.name || user?.username || user?.email || 'Username'}</h1>
+      {path === '/pt_charge' ? (
+        <PtCharge />
+      ) : (
+        <section className="dashboard">
+          <header className="dashboard-header">
+            <div>
+              <h1>Hello, {user?.username || 'User'}</h1>
+              <p>Your personal scoop companion is ready.</p>
+            </div>
+
+            <button className="about-btn">About ScoopBot</button>
+
+            <button
+              className="logout-btn"
+              onClick={handleLogout}
+              disabled={logoutLoading}
+            >
+              {logoutLoading ? '...' : 'Logout'}
+            </button>
+          </header>
+
+          <div className="membership-card">
+            <span className="membership-label">
+              VIP MEMBERSHIP
+            </span>
+
+            <div className="member-id">
+              <p>Member ID</p>
+              <h2>
+                {user?.ID_number || user?.id_number || 'A1025'}
+              </h2>
+
+              {/* Small square below ID */}
+              <div className="member-chip"></div>
+            </div>
+
+            <div className="premium-access">
+              PREMIUM ACCESS
+            </div>
           </div>
-          <button onClick={handleLogout} disabled={logoutLoading}>
-            {logoutLoading ? 'Logging out...' : 'Logout'}
-          </button>
-        </div>
 
-        <button className="secondary">Point Charge</button>
+          <div className="balance-card">
+            <div>
+              <p>Available Balance</p>
+              <h2>{displayPoints} Tokens</h2>
+            </div>
 
-        <div className="order-history">
-          <h3>Order History</h3>
-          {loading && <p>Loading order history...</p>}
-          {error && <p className="error">{error}</p>}
-          {!loading && orders.length === 0 && <p>No orders found.</p>}
-          {orders.length > 0 && (
-            <ul>
-              {orders.map((order, index) => (
-                <li key={order.id || index}>
-                  <strong>Order #{order.id || index + 1}</strong>
-                  <div>{order.item || order.description || 'No details available'}</div>
-                  <div>{order.date || order.created_at || order.timestamp || ''}</div>
-                  <div>{order.total ? `Total: ${order.total}` : ''}</div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
+            <button
+              className="charge-btn"
+              onClick={handlePointCharge}
+            >
+              +
+            </button>
+          </div>
+
+          <div className="section-title">
+            <h4>QUICK ACTIONS</h4>
+          </div>
+
+          <div className="actions-grid">
+            <button
+              className="action-card active"
+              onClick={handlePointCharge}
+            >
+              Buy Tokens
+            </button>
+
+            <button className="action-card">
+              History
+            </button>
+          </div>
+
+          <div className="history-header">
+            <h4>RECENT TRANSACTIONS</h4>
+          </div>
+
+          <div className="transaction-list">
+            {orders.map((order, index) => (
+              <div
+                className="transaction-item"
+                key={order.id || index}
+              >
+                <div>
+                  <strong>
+                    {order.icecreamname || 'Ice Cream'}
+                  </strong>
+
+                  <p>
+                    {order.created_at ||
+                      order.date ||
+                      'Recent order'}
+                  </p>
+                </div>
+
+                <div className="transaction-points">
+                  -{order.icecream_amount || 1} Token
+                </div>
+              </div>
+            ))}
+
+            {!loading && orders.length === 0 && (
+              <div className="empty-history">
+                No transactions yet
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </ProtectedRoutes>
   )
 }

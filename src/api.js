@@ -1,6 +1,6 @@
 import endpoints from '../endpoints/endpoints.jsx'
 
-const authKeys = ['user', 'token', 'authToken']
+const authKeys = ['user', 'token', 'authToken', 'accessToken', 'tokenType']
 
 const clearStorageItem = (key) => {
   localStorage.removeItem(key)
@@ -28,13 +28,129 @@ export const getAuthToken = () =>
   sessionStorage.getItem('token') ||
   localStorage.getItem('authToken') ||
   sessionStorage.getItem('authToken') ||
+  localStorage.getItem('accessToken') ||
+  sessionStorage.getItem('accessToken') ||
   ''
+
+const getAuthTokenType = () =>
+  localStorage.getItem('tokenType') ||
+  sessionStorage.getItem('tokenType') ||
+  'Bearer'
 
 const dispatchAuthChange = () => {
   window.dispatchEvent(new Event('auth-change'))
 }
 
-const request = async (url, fields) => {
+const normalizeTokenType = (tokenType) => {
+  const value = String(tokenType || 'Bearer').trim()
+  if (!value) {
+    return 'Bearer'
+  }
+
+  return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase()
+}
+
+const tokenSources = (data) =>
+  [data, data?.data, data?.auth, data?.admin].filter(
+    (source) => source && typeof source === 'object' && !Array.isArray(source),
+  )
+
+const extractToken = (data) => {
+  for (const source of tokenSources(data)) {
+    const token =
+      source.token ||
+      source.authToken ||
+      source.accessToken ||
+      source.access_token
+
+    if (typeof token === 'string') {
+      return token
+    }
+
+    if (token && typeof token === 'object') {
+      return (
+        token.value ||
+        token.token ||
+        token.authToken ||
+        token.accessToken ||
+        token.access_token ||
+        ''
+      )
+    }
+  }
+
+  return ''
+}
+
+const extractTokenType = (data) => {
+  for (const source of tokenSources(data)) {
+    const tokenType =
+      source.tokenType ||
+      source.token_type ||
+      source.type ||
+      source.token?.type ||
+      source.token?.tokenType ||
+      source.token?.token_type
+
+    if (tokenType) {
+      return normalizeTokenType(tokenType)
+    }
+  }
+
+  return 'Bearer'
+}
+
+const cleanUserFields = (fields) =>
+  Object.fromEntries(
+    Object.entries(fields).filter(
+      ([, value]) => value !== undefined && value !== null && value !== '',
+    ),
+  )
+
+const extractUser = (data, fallbackUser) => {
+  for (const source of tokenSources(data)) {
+    const user = source.user || source.account || source.customer || source.admin
+    if (user && typeof user === 'object' && !Array.isArray(user)) {
+      return {
+        ...fallbackUser,
+        ...user,
+      }
+    }
+
+    const userFields = cleanUserFields({
+      id: source.id,
+      name: source.name,
+      username: source.username,
+      phonenumber: source.phonenumber || source.phoneNumber || source.phone,
+      ID_number: source.ID_number || source.id_number,
+      points:
+        source.points
+    })
+
+    if (Object.keys(userFields).length > 0) {
+      return {
+        ...fallbackUser,
+        ...userFields,
+      }
+    }
+  }
+
+  return fallbackUser
+}
+
+const parseResponse = (text) => {
+  if (!text) {
+    return {}
+  }
+
+  try {
+    return JSON.parse(text)
+  } catch {
+    return { message: text }
+  }
+}
+
+const request = async (url, fields = {}, options = {}) => {
   const body = new FormData()
 
   Object.entries(fields).forEach(([key, value]) => {
@@ -43,12 +159,18 @@ const request = async (url, fields) => {
     }
   })
 
+  const headers = {}
+  if (options.token) {
+    headers.Authorization = `${normalizeTokenType(options.tokenType)} ${options.token}`
+  }
+
   const response = await fetch(url, {
     method: 'POST',
+    headers,
     body,
   })
 
-  const data = await response.json().catch(() => ({}))
+  const data = parseResponse(await response.text())
 
   if (!response.ok) {
     throw new Error(data.message || `Request failed (${response.status})`)
@@ -61,40 +183,98 @@ const request = async (url, fields) => {
   return data
 }
 
-export const createAccount = async ({ name, email, password }) => {
-  if (!name || !email || !password) {
-    throw new Error('Name, email and password are required')
+const generateFourDigitCode = () => {
+  const min = 1000
+  const range = 9000
+
+  if (globalThis.crypto?.getRandomValues) {
+    const values = new Uint32Array(1)
+    globalThis.crypto.getRandomValues(values)
+    return String(min + (values[0] % range))
   }
 
-  return await request(endpoints.acc_create, {
-    name,
-    email,
+  return String(Math.floor(min + Math.random() * range))
+}
+
+export const createAccount = async ({ username , password , phonenumber, ID_number = generateFourDigitCode() }, url = endpoints.acc_create) => {
+  if (!username || !password) {
+    throw new Error('Name, and password are required')
+  }
+
+  return await request(url, {
+    username,
     password,
+    phonenumber,
+    ID_number,
   })
 }
 
-export const loginUser = async ({ email, password, remember = false }) => {
-  if (!email || !password) {
-    throw new Error('Email and password are required')
+export const loginUser = async ({ username , password, remember = false }, url = endpoints.login) => {
+  if (!username || !password) {
+    throw new Error('username and password are required')
   }
 
-  const data = await request(endpoints.login, {
-    email,
+  const data = await request(url, {
+    username,
     password,
   })
 
-  const token = data.token || data.authToken || data.accessToken
+  const token = extractToken(data)
   if (!token) {
     throw new Error(data.message || 'Login failed: missing token')
   }
+  const tokenType = extractTokenType(data)
 
   const storage = remember ? localStorage : sessionStorage
   storage.setItem('token', token)
   storage.setItem('authToken', token)
-  storage.setItem('user', JSON.stringify(data.user || { email }))
+  storage.setItem('accessToken', token)
+  storage.setItem('tokenType', tokenType)
+  storage.setItem('user', JSON.stringify(extractUser(data, { username })))
 
   dispatchAuthChange()
   return data
+}
+
+const getUserStorage = () => {
+  if (
+    localStorage.getItem('token') ||
+    localStorage.getItem('authToken') ||
+    localStorage.getItem('accessToken') ||
+    localStorage.getItem('user')
+  ) {
+    return localStorage
+  }
+
+  return sessionStorage
+}
+
+export const fetchUserProfile = async () => {
+  const token = getAuthToken()
+  if (!token) {
+    throw new Error('Missing auth token')
+  }
+
+  const storedUser = getStoredUser()
+  const fields = {
+    token,
+    ...(storedUser?.username ? { username: storedUser.username } : {}),
+    ...(storedUser?.phonenumber ? { phonenumber: storedUser.phonenumber } : {}),
+    ...(storedUser?.ID_number ? { ID_number: storedUser.ID_number } : {}),
+    ...(storedUser?.id_number ? { ID_number: storedUser.id_number } : {}),
+  }
+
+  const data = await request(endpoints.users, fields, {
+    token,
+    tokenType: getAuthTokenType(),
+  })
+
+  const profile = extractUser(data, storedUser || {})
+  if (Object.keys(profile).length > 0) {
+    getUserStorage().setItem('user', JSON.stringify(profile))
+  }
+
+  return profile
 }
 
 export const fetchOrderHistory = async () => {
@@ -103,8 +283,15 @@ export const fetchOrderHistory = async () => {
     throw new Error('Missing auth token')
   }
 
-  const data = await request(endpoints.orderHistory, {
+  const user = getStoredUser()
+  const fields = {
     token,
+    ...(user?.username ? { username: user.username } : {}),
+  }
+
+  const data = await request(endpoints.orderHistory, fields, {
+    token,
+    tokenType: getAuthTokenType(),
   })
 
   if (Array.isArray(data.orders)) {
@@ -126,7 +313,10 @@ export const logoutUser = async () => {
   const token = getAuthToken()
   try {
     if (token) {
-      await request(endpoints.logout, { token })
+      await request(endpoints.logout, { token }, {
+        token,
+        tokenType: getAuthTokenType(),
+      })
     }
   } finally {
     clearAuthData()

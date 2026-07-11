@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { loginUser } from '../src/api.js'
-import AccCreate from './acc_create.jsx'
 import endpoints from '../endpoints/endpoints.jsx'
+import './login.css'
 
 const Login = () => {
   const [username, setUsername] = useState('')
@@ -9,7 +9,6 @@ const Login = () => {
   const [remember, setRemember] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [showCreateAccount, setShowCreateAccount] = useState(false)
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -17,7 +16,14 @@ const Login = () => {
     setLoading(true)
 
     try {
-      await loginUser({ username, password, remember })
+      await loginUser(
+        {
+          username,
+          password,
+          remember
+        },
+        endpoints.login
+      )
     } catch (err) {
       setError(err.message || 'Login failed')
     } finally {
@@ -25,56 +31,97 @@ const Login = () => {
     }
   }
 
-  if (showCreateAccount) {
-    return (
-      <AccCreate
-        onBack={() => setShowCreateAccount(false)}
-        onSuccess={() => setShowCreateAccount(false)}
-      />
-    )
+  const handleCreateAccount = () => {
+    window.history.pushState(null, '', '/acc_create')
+    window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
   return (
-    <section id="auth-card">
-      <h2>Login</h2>
-      {error && <p className="error">{error}</p>}
-      <form onSubmit={handleSubmit}>
-        <label>
-          Username
-          <input
-            type="text"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            placeholder="Username"
-            required
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Password"
-            required
-          />
-        </label>
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={remember}
-            onChange={(event) => setRemember(event.target.checked)}
-          />
-          Remember me
-        </label>
-        <button type="submit" disabled={loading}>
-          {loading ? 'Signing in...' : 'Login'}
+    <div className="login-page">
+      <div className="login-card">
+        <h1>Welcome Back</h1>
+
+        <p className="login-subtitle">
+          Log in to manage your automated treats
+        </p>
+
+        {error && <p className="error-message">{error}</p>}
+
+        <form onSubmit={handleSubmit}>
+          <div className="input-group">
+            <label>Username</label>
+            <input
+              type="text"
+              placeholder="Enter username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="password-header">
+            <label>Password</label>
+            <button
+              type="button"
+              className="forgot-link"
+            >
+              Forgot Password?
+            </button>
+          </div>
+
+          <div className="input-group">
+            <input
+              type="password"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+
+          <label className="remember-row">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            Remember me
+          </label>
+
+          <button
+            className="login-btn"
+            type="submit"
+            disabled={loading}
+          >
+            {loading ? 'Signing In...' : 'Login to Dashboard'}
+          </button>
+        </form>
+
+        <div className="divider">
+          <span>OR</span>
+        </div>
+
+        <button type="button" className="google-btn">
+          Continue with Google
         </button>
-      </form>
-      <button type="button" onClick={() => setShowCreateAccount(true)}>
-        Create Account
-      </button>
-    </section>
+
+        <p className="signup-text">
+          New here?
+          <span onClick={handleCreateAccount}>
+            {' '}
+            Create Account
+          </span>
+        </p>
+      </div>
+
+      <footer className="login-footer">
+        <p>
+          Privacy Policy &nbsp;&nbsp; Terms of Service
+          &nbsp;&nbsp; Contact Support
+        </p>
+        <p>© 2024 NovaBot Systems. All rights reserved.</p>
+      </footer>
+    </div>
   )
 }
 

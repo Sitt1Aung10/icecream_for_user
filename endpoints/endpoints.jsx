@@ -1,4 +1,4 @@
-export const BASE_URL = "https://apis.uniyatwon.com"
+export const BASE_URL = "http://127.0.0.1/icecream_backend/"
 
   const endpoints = {
   users: `${BASE_URL}/users.php`,
@@ -13,7 +13,7 @@ export const BASE_URL = "https://apis.uniyatwon.com"
 
   points: `${BASE_URL}/pointsCharge.php`,
 
-  orderHistory: `${BASE_URL}/order_history.php`
+  orderHistory: `${BASE_URL}/orderHistory.php`
   }
 
   
