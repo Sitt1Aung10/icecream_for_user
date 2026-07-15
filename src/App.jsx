@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import PtCharge from '../pages/pt_charge.jsx'
+import AdminSite from '../pages/admin_site.jsx'
 import ProtectedRoutes from './assets/component/protectedRoutes.jsx'
 import { fetchOrderHistory, fetchUserProfile, getAuthToken, getStoredUser, logoutUser } from './api.js'
 import './App.css'
@@ -94,6 +95,11 @@ function App() {
     window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
+  const handleAdminNavigation = () => {
+    window.history.pushState(null, '', '/admin_site')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
   const profileRefreshKey =
     user?.id ??
     user?.username ??
@@ -137,9 +143,29 @@ function App() {
     user?.point_balance ??
     'N/A'
 
+  const isAdmin = Boolean(
+    user?.admin ||
+    user?.isAdmin ||
+    user?.is_admin ||
+    user?.role?.toString().toLowerCase() === 'admin' ||
+    user?.userType?.toString().toLowerCase() === 'admin' ||
+    user?.type?.toString().toLowerCase() === 'admin',
+  )
+
   return (
     <ProtectedRoutes>
-      {path === '/pt_charge' ? (
+      {path === '/admin_site' ? (
+        isAdmin ? (
+          <AdminSite />
+        ) : (
+          <section className="dashboard">
+            <div className="access-denied">
+              <h2>Access denied</h2>
+              <p>You do not have permission to view this page.</p>
+            </div>
+          </section>
+        )
+      ) : path === '/pt_charge' ? (
         <PtCharge />
       ) : (
         <section className="dashboard">
@@ -209,6 +235,15 @@ function App() {
             <button className="action-card">
               History
             </button>
+
+            {isAdmin && (
+              <button
+                className="action-card admin-card"
+                onClick={handleAdminNavigation}
+              >
+                Admin Portal
+              </button>
+            )}
           </div>
 
           <div className="history-header">

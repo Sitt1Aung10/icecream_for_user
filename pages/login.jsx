@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { loginUser } from '../src/api.js'
-import endpoints from '../endpoints/endpoints.jsx'
+import endpoints from '../endpoints/endpoints.js'
 import './login.css'
 
 const Login = () => {

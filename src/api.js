@@ -1,4 +1,4 @@
-import endpoints from '../endpoints/endpoints.jsx'
+import endpoints from '../endpoints/endpoints.js'
 
 const authKeys = ['user', 'token', 'authToken', 'accessToken', 'tokenType']
 
@@ -114,6 +114,11 @@ const extractUser = (data, fallbackUser) => {
       return {
         ...fallbackUser,
         ...user,
+        admin: user?.admin ?? source.admin ?? fallbackUser?.admin,
+        isAdmin:
+          user?.isAdmin ?? user?.is_admin ?? source.isAdmin ?? source.is_admin ?? fallbackUser?.isAdmin,
+        role:
+          user?.role ?? source.role ?? source.type ?? fallbackUser?.role,
       }
     }
 
@@ -123,8 +128,10 @@ const extractUser = (data, fallbackUser) => {
       username: source.username,
       phonenumber: source.phonenumber || source.phoneNumber || source.phone,
       ID_number: source.ID_number || source.id_number,
-      points:
-        source.points
+      points: source.points,
+      admin: source.admin,
+      isAdmin: source.isAdmin ?? source.is_admin,
+      role: source.role ?? source.type,
     })
 
     if (Object.keys(userFields).length > 0) {

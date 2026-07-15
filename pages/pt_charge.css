@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --charge-pink: #FF6B8B;
   --charge-light: #FFE5EA;
   --charge-soft: #FFD0DA;
@@ -108,4 +108,78 @@
   .point-charge-grid {
     gap: 14px;
   }
+}
+
+.admin-charge-card {
+  padding: 30px 28px;
+  background: linear-gradient(180deg, #fff8fb 0%, #ffe6ef 100%);
+  color: #4f2a3b;
+}
+
+.admin-point-grid .point-package {
+  cursor: pointer;
+}
+
+.point-package.active {
+  border-color: #ff2d6d;
+  box-shadow: 0 22px 52px rgba(255, 107, 139, 0.24);
+}
+
+.admin-user-check {
+  margin-top: 28px;
+  padding: 24px;
+  background: rgba(255, 107, 139, 0.07);
+  border: 1px solid rgba(255, 107, 139, 0.18);
+  border-radius: 22px;
+}
+
+.admin-input-group label {
+  display: block;
+  margin-bottom: 10px;
+  color: #8f4260;
+  font-weight: 600;
+}
+
+.admin-input-group input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid rgba(143, 66, 96, 0.18);
+  border-radius: 16px;
+  background: #fff;
+  color: #4f2a3b;
+}
+
+.admin-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.admin-check-btn, .admin-grant-btn {
+  border: none;
+  border-radius: 18px;
+  padding: 14px 22px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-check-btn {
+  background: #fff;
+  color: #8f4260;
+  border: 1px solid rgba(143, 66, 96, 0.22);
+}
+
+.admin-grant-btn {
+  background: #ff6b8b;
+  color: white;
+}
+
+.admin-status-message {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 107, 139, 0.2);
+  color: #6f4e63;
 }
